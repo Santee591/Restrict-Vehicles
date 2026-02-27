@@ -1,27 +1,19 @@
 -- Vehicle restrictions based on Discord roles
-local vehicleRestrictions = {
-    ["Doge"] = {
-        roleID = "1153314665795960844",  -- Replace with Discord Role ID
-        vehicles = { "11imp", "14charg", "14tahoe" }
-    },
-    ["Fan"] = {
-        roleID = "1153314665795960849",
-        vehicles = { "18tahoe", "18tau" }
-    },
-    ["test"] = {
-        roleID = "333333333333333333",
-        vehicles = { "police1", "police2", "police3" }
-    }
-}
+-- Vehicle names must be lowercase to match the client-side :lower() normalization
+local vehicleRestrictions = Config.vehicleRestrictions
 
 -- Function to check if a player has a required Discord role
 function hasDiscordRole(player, requiredRoleID)
-    local roles = exports.zdiscord:getRoles(source);
-    if roles then
-        for _, role in pairs(roles) do
-            if tostring(role) == requiredRoleID then
-                return true
-            end
+    local ok, roles = pcall(function()
+        return exports.zdiscord:getRoles(player)
+    end)
+    if not ok or not roles then
+        print("[RestrictVehicles] ERROR: Failed to retrieve roles for player " .. tostring(player))
+        return false
+    end
+    for _, role in pairs(roles) do
+        if tostring(role) == requiredRoleID then
+            return true
         end
     end
     return false
@@ -31,14 +23,14 @@ end
 RegisterNetEvent("restrictVehicles:checkVehicleAccess")
 AddEventHandler("restrictVehicles:checkVehicleAccess", function(vehicleName)
     local player = source
-    local allowed = false
 
     for groupName, data in pairs(vehicleRestrictions) do
         for _, restrictedVehicle in pairs(data.vehicles) do
             if vehicleName == restrictedVehicle then
                 if hasDiscordRole(player, data.roleID) then
-                    allowed = true
+                    -- Access granted; no action needed
                 else
+                    print("[RestrictVehicles] Player " .. tostring(player) .. " denied access to " .. vehicleName .. " (" .. groupName .. ")")
                     TriggerClientEvent("restrictVehicles:denyAccess", player, groupName)
                 end
                 return
